@@ -20,5 +20,6 @@ jobs:
         run: pip install -q -r requirements-dev.txt
       # shellcheck is preinstalled on ubuntu-latest; `make lint` downloads the
       # actionlint release the Makefile pins, so the version lives in one place.
+      - run: make fmt-check
       - run: make lint
       - run: make test
