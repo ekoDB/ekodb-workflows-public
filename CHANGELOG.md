@@ -8,6 +8,8 @@ version lives in `version.json`.
 
 ### Fixed
 
+- Defer the CI runner while a pull request is a draft and include the promotion
+  event so ready pull requests still receive checks (#6).
 - Add pinned Python formatting and a read-only CI check; normalize two existing
   harnesses without changing their syntax trees (#15).
 
