@@ -7,6 +7,12 @@ GitHub Release. It runs with `github.token` only and shares nothing.
 It also carries `prune-pr-caches.yml`, described under
 [Deleting a closed pull request's caches](#deleting-a-closed-pull-requests-caches).
 
+## Development formatting
+
+Run `make bootstrap`, then `make fmt` and `make lint`. Ruff is pinned once in
+`requirements-dev.txt`; `ruff.toml` defines its formatting style. CI runs
+`make fmt-check` without changing files.
+
 ## What a cap is
 
 A commit whose subject is exactly `chore(<scope>): vX.Y.Z` (scope optional,

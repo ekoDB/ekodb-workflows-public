@@ -18,7 +18,7 @@ VENV := .venv
 PY   := $(if $(wildcard $(VENV)/bin/python),$(CURDIR)/$(VENV)/bin/python,python3)
 RUFF := $(if $(wildcard $(VENV)/bin/ruff),$(CURDIR)/$(VENV)/bin/ruff,ruff)
 
-.PHONY: help bootstrap test lint lint-shell lint-actions lint-python bump-version
+.PHONY: help bootstrap test lint lint-shell lint-actions lint-python bump-version fmt fmt-check ensure-formatting-tools
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -53,6 +53,17 @@ lint-actions: ## actionlint over .github/workflows (system binary, else a pinned
 
 lint-python: ## ruff over scripts/*.py
 	@[ -z "$(strip $(PY_SCRIPTS))" ] || $(RUFF) check $(PY_SCRIPTS)
+
+# requirements-dev.txt remains the sole Ruff version pin.
+RUFF_PIN := $(shell sed -n 's/^ruff==//p' $(DEV_REQS))
+ensure-formatting-tools:
+	@test "$$($(RUFF) --version | awk '{print $$2}')" = "$(RUFF_PIN)" || { echo "Pinned Ruff is required -- run make bootstrap" >&2; exit 1; }
+
+fmt: ensure-formatting-tools ## Format all Python scripts with the pinned Ruff style
+	@$(RUFF) format $(PY_SCRIPTS)
+
+fmt-check: ensure-formatting-tools ## Check Python formatting without modifying files
+	@$(RUFF) format --check $(PY_SCRIPTS)
 
 bump-version: ## Collapse [Unreleased] into a dated block and stamp version.json (VERSION=X.Y.Z)
 	@[ -n "$(VERSION)" ] || { echo "usage: make bump-version VERSION=X.Y.Z"; exit 2; }
