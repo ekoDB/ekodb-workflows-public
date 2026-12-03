@@ -127,3 +127,29 @@ itself; the tags are the record of what changed when, and nothing pins them.
 ruff). Every script has a test beside it that drives every refusal, and
 `scripts/public-hygiene_test.sh` fails if any `ekoDB/<name>` token in the
 tree names a repository that is not public.
+
+## Shared Python baseline
+
+The root [`.python-version`](.python-version) is the sole default version file.
+Consumers can read it directly at the same ref as the action. The setup action
+uses its own bundled file, even if the consumer has a different `.python-version`.
+
+```yaml
+- uses: actions/checkout@v7
+- uses: ekoDB/ekodb-workflows-public/.github/actions/setup-python@main
+  id: python
+# Optional compatibility job only:
+# with:
+#   python-version: "3.11"
+```
+
+The optional `python-version` input takes precedence through `actions/setup-python`.
+Outputs `python-version` and `python-path` report the actual installed interpreter.
+No additional secrets or write permissions are required. Existing compatibility
+jobs may retain an explicit version rather than following the stable baseline.
+
+For local tooling, select the installed baseline interpreter with
+`make bootstrap PYTHON=python3.15`. `PYTHON` defaults to `python3`; bootstrap
+refuses to install into an existing virtual environment whose Python version
+differs from that selection. Use a fresh `VENV` or recreate your own environment.
+The tooling pin includes PyYAML wheels compatible with the shared baseline.
