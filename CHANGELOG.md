@@ -6,6 +6,12 @@ version lives in `version.json`.
 
 ## [Unreleased]
 
+### Added
+
+- Publish one Python baseline file and setup action with an explicit compatibility
+  override; use it in CI with compatible PyYAML tooling and selected-interpreter
+  virtual environment bootstrap (#16).
+
 ### Fixed
 
 - Defer the CI runner while a pull request is a draft and include the promotion
