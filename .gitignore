@@ -1,3 +1,5 @@
 .venv/
 .tooling/
 .ruff_cache/
+
+__pycache__/

@@ -14,8 +14,9 @@ TOOLS_DIR := .tooling
 ACTIONLINT_BIN := $(TOOLS_DIR)/actionlint
 
 DEV_REQS := requirements-dev.txt
+PYTHON ?= python3
 VENV := .venv
-PY   := $(if $(wildcard $(VENV)/bin/python),$(CURDIR)/$(VENV)/bin/python,python3)
+PY   := $(if $(wildcard $(VENV)/bin/python),$(CURDIR)/$(VENV)/bin/python,$(PYTHON))
 RUFF := $(if $(wildcard $(VENV)/bin/ruff),$(CURDIR)/$(VENV)/bin/ruff,ruff)
 
 .PHONY: help bootstrap test lint lint-shell lint-actions lint-python bump-version fmt fmt-check ensure-formatting-tools
@@ -24,7 +25,14 @@ help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 bootstrap: ## Create .venv with the pinned Python tooling (PyYAML, ruff)
-	@python3 -m venv $(VENV) && $(VENV)/bin/pip install -q -r $(DEV_REQS) && echo "bootstrapped $(VENV)"
+	@set -e; \
+	want=$$("$(PYTHON)" -c 'import sys; print(sys.version_info[:3])'); \
+	if [ -x "$(VENV)/bin/python" ]; then \
+	  have=$$("$(VENV)/bin/python" -c 'import sys; print(sys.version_info[:3])'); \
+	  test "$$have" = "$$want" || { echo "Existing $(VENV) uses $$have, selected Python uses $$want; choose a fresh VENV or recreate it." >&2; exit 1; }; \
+	else "$(PYTHON)" -m venv "$(VENV)"; fi
+	@"$(VENV)/bin/python" -m pip install -q -r $(DEV_REQS)
+	@echo "bootstrapped $(VENV)"
 
 test: ## Run every scripts/*_test.py then every scripts/*_test.sh; refuse on zero matches
 	@$(PY) -c "import yaml" 2>/dev/null || { echo "PyYAML is not installed -- run: make bootstrap"; exit 1; }
