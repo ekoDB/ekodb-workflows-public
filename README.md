@@ -5,7 +5,9 @@ version cap merges to the default branch, it cuts the tag and publishes the
 GitHub Release. It runs with `github.token` only and shares nothing.
 
 It also carries `prune-pr-caches.yml`, described under
-[Deleting a closed pull request's caches](#deleting-a-closed-pull-requests-caches).
+[Deleting a closed pull request's caches](#deleting-a-closed-pull-requests-caches),
+and `public-ref-check.yml`, described under
+[Checking pull requests for non-public references](#checking-pull-requests-for-non-public-references).
 
 ## Development formatting
 
@@ -95,6 +97,36 @@ jobs:
 `pull_request_target` is what lets a Dependabot-authored pull request delete
 its caches. The job runs only this repository's script and never checks out
 the pull request's code.
+
+## Checking pull requests for non-public references
+
+`public-ref-check.yml` checks pull request additions (or the committed tree)
+in public repositories against an allow-list of the five public `ekoDB`
+repositories (`ekodb-client`, `ekodb-client-go`, `anndists`, `hnswlib-rs`,
+`ekodb-workflows-public`). It rejects bare org-level issue references
+(`ekoDB#<n>`) and references to any unlisted `ekoDB/<name>` repository
+(including `github.com/ekoDB/<name>`, `raw.githubusercontent.com/ekoDB/<name>`,
+and `api.github.com/repos/ekoDB/<name>`). Released `CHANGELOG.md` blocks
+(`## [X.Y.Z]` or `## X.Y.Z` and below) are excluded; `[Unreleased]` and header
+lines above the first release heading remain checked.
+
+```yaml
+name: public-ref-check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  public-ref-check:
+    uses: ekoDB/ekodb-workflows-public/.github/workflows/public-ref-check.yml@main
+```
+
+Optional input: `mode` (`auto` default, `diff`, or `tree`). In `auto` mode,
+pull request events inspect only lines added by the pull request, push events
+inspect lines added since `before` when reachable, and other events scan the
+committed tree at `HEAD`. The workflow requires only `contents: read` and
+executes its pinned script from a separate checkout directory so pull request
+code cannot alter the check.
 
 ## What it refuses, and what each means
 

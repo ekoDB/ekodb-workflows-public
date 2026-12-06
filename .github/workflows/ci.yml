@@ -23,3 +23,7 @@ jobs:
       - run: make fmt-check
       - run: make lint
       - run: make test
+
+  public-ref-check:
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/public-ref-check.yml
