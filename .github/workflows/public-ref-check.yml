@@ -1,0 +1,100 @@
+name: public-ref-check
+
+# Reject non-public ekoDB references added by a pull request (or present in the
+# committed tree). Reusable: any public repository can call it with
+# `contents: read` only and no secrets.
+#
+# Enforces a strict allow-list of the five public ekoDB repositories rather than
+# embedding private repository names. Released CHANGELOG blocks (`## [X.Y.Z]`
+# and below) are excluded.
+#
+# The script lives in this repository and is checked out at the exact commit
+# this workflow file was resolved from (job.workflow_sha), separated from the
+# caller's checkout so an untrusted pull request cannot override the check.
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: "Scan mode: 'auto' (PR diff on pull_request, push diff or tree otherwise), 'diff' (requires pull_request), or 'tree' (full committed tree at HEAD)."
+        required: false
+        type: string
+        default: "auto"
+
+permissions:
+  contents: read
+
+jobs:
+  public-ref-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository under inspection
+        uses: actions/checkout@v7
+        with:
+          path: target
+          ref: ${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && format('refs/pull/{0}/head', github.event.pull_request.number) || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the workflow's scripts (pinned to this workflow's commit)
+        uses: actions/checkout@v7
+        with:
+          repository: ekoDB/ekodb-workflows-public
+          ref: ${{ job.workflow_sha }}
+          path: .ekodb-workflows-public
+          persist-credentials: false
+      - name: Assert the scripts are the ones this workflow is pinned to
+        env:
+          PIN: ${{ job.workflow_sha }}
+        run: |
+          [ -n "$PIN" ] || { echo "::error::public-ref-check: job.workflow_sha is empty -- refusing to run scripts from an unpinned checkout."; exit 1; }
+          have="$(git -C .ekodb-workflows-public rev-parse HEAD)"
+          [ "$have" = "$PIN" ] || { echo "::error::public-ref-check: the scripts checkout is at ${have}, not the pinned ${PIN}."; exit 1; }
+      - name: Check for non-public ekoDB references
+        env:
+          MODE: ${{ inputs.mode }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            auto|diff|tree) ;;
+            *) echo "::error::public-ref-check: invalid mode '${MODE}' (expected auto, diff, or tree)." >&2; exit 2 ;;
+          esac
+
+          if [ "$MODE" = "tree" ]; then
+            exec python3 -I .ekodb-workflows-public/scripts/public_ref_check.py --repo-dir target --ref HEAD
+          fi
+
+          if [ -n "$PR_BASE_SHA" ] && [ -n "$PR_HEAD_SHA" ]; then
+            if ! git -C target cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              if [ -n "$PR_BASE_REF" ]; then
+                git -C target fetch --no-tags origin "refs/heads/${PR_BASE_REF}:refs/remotes/origin/${PR_BASE_REF}" || true
+              fi
+              if ! git -C target cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+                git -C target fetch --no-tags origin "$PR_BASE_SHA"
+              fi
+            fi
+            if ! git -C target cat-file -e "${PR_HEAD_SHA}^{commit}" 2>/dev/null; then
+              echo "::error::public-ref-check: PR head commit ${PR_HEAD_SHA} is not present in checkout." >&2
+              exit 2
+            fi
+            exec python3 -I .ekodb-workflows-public/scripts/public_ref_check.py --repo-dir target --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"
+          fi
+
+          if [ "$MODE" = "diff" ]; then
+            echo "::error::public-ref-check: mode=diff requires pull_request base and head SHAs (event=${EVENT_NAME})." >&2
+            exit 2
+          fi
+
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            if git -C target cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null && git -C target merge-base "$PUSH_BEFORE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
+              exec python3 -I .ekodb-workflows-public/scripts/public_ref_check.py --repo-dir target --base "$PUSH_BEFORE_SHA" --head "$HEAD_SHA"
+            fi
+          fi
+
+          exec python3 -I .ekodb-workflows-public/scripts/public_ref_check.py --repo-dir target --ref HEAD
