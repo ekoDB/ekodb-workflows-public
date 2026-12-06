@@ -4,6 +4,16 @@ All notable changes to ekodb-workflows-public are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and the
 version lives in `version.json`.
 
+## [Unreleased]
+
+### Added
+
+- `public-ref-check.yml` and `scripts/public_ref_check.py`, a reusable pull
+  request check that enforces the five-repo public allow-list (`ekodb-client`,
+  `ekodb-client-go`, `anndists`, `hnswlib-rs`, `ekodb-workflows-public`) and
+  rejects bare `ekoDB#<n>` references outside released `CHANGELOG.md` blocks
+  (#20).
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
