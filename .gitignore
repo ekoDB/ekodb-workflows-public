@@ -3,3 +3,11 @@
 .ruff_cache/
 
 __pycache__/
+
+# Credentials and local environment files: never commit.
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+!.env.*.example
