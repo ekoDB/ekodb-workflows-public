@@ -14,8 +14,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-python
+        id: python
+      - name: Verify the shared Python baseline
+        env:
+          SETUP_PYTHON_VERSION: ${{ steps.python.outputs.python-version }}
+          SETUP_PYTHON_PATH: ${{ steps.python.outputs.python-path }}
+        run: |
+          test "$SETUP_PYTHON_VERSION" = "$(cat .python-version)"
+          python -c 'import os, platform, sys; assert platform.python_version() == os.environ["SETUP_PYTHON_VERSION"]; assert os.path.samefile(sys.executable, os.environ["SETUP_PYTHON_PATH"])'
       - name: Install the pinned tooling
-        run: pip install -q -r requirements-dev.txt
+        run: |
+          python -m pip install -q --only-binary=:all: -r requirements-dev.txt
       # shellcheck is preinstalled on ubuntu-latest; `make lint` downloads the
       # actionlint release the Makefile pins, so the version lives in one place.
       - run: make fmt-check
