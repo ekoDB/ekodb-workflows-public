@@ -4,6 +4,14 @@ All notable changes to ekodb-workflows-public are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and the
 version lives in `version.json`.
 
+## [Unreleased]
+
+### Changed
+
+- Update the shared Python baseline to 3.15.3 and check the selected runtime
+  and setup outputs against the canonical version file in CI (#16).
+- Group weekly GitHub Actions updates and reject mixed pins for the same action.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
