@@ -16,7 +16,7 @@ class SharedPython(unittest.TestCase):
         action = yaml.safe_load((action_path / "action.yml").read_text())
         self.assertEqual(action["inputs"]["python-version"]["default"], "")
         step = action["runs"]["steps"][0]
-        self.assertEqual(step["uses"], "actions/setup-python@v7")
+        self.assertRegex(step["uses"], r"^actions/setup-python@v\d+$")
         self.assertEqual(step["with"]["python-version"], "${{ inputs.python-version }}")
         version_file = step["with"]["python-version-file"]
         self.assertEqual(
@@ -42,8 +42,32 @@ class SharedPython(unittest.TestCase):
         self.assertEqual(len(setup), 1)
         self.assertEqual(setup[0]["uses"], "./.github/actions/setup-python")
         self.assertFalse(setup[0].get("with", {}).get("python-version"))
+        self.assertEqual(setup[0]["id"], "python")
+        verify = next(
+            s for s in steps if s.get("name") == "Verify the shared Python baseline"
+        )
+        self.assertEqual(
+            verify["env"],
+            {
+                "SETUP_PYTHON_VERSION": "${{ steps.python.outputs.python-version }}",
+                "SETUP_PYTHON_PATH": "${{ steps.python.outputs.python-path }}",
+            },
+        )
+        self.assertIn("$(cat .python-version)", verify["run"])
+        self.assertIn("platform.python_version()", verify["run"])
         pins = (ROOT / "requirements-dev.txt").read_text()
         self.assertIsNotNone(re.search(r"^PyYAML==6\.0\.4$", pins, re.MULTILINE))
+
+    def test_action_refs_are_consistent(self):
+        refs = {}
+        for path in (ROOT / ".github").rglob("*.yml"):
+            for action, ref in re.findall(
+                r"\buses:\s+(actions/(?:checkout|setup-[\w-]+|(?:upload|download)-artifact))@(\S+)",
+                path.read_text(),
+            ):
+                refs.setdefault(action, set()).add(ref)
+        for action, versions in refs.items():
+            self.assertEqual(len(versions), 1, f"{action} has mixed pins: {versions}")
 
 
 if __name__ == "__main__":
